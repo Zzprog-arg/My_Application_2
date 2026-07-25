@@ -1,0 +1,97 @@
+REPORTE DETALLADO DE CAMBIOS: NAVEGACIÓN D-PAD Y LOGO DE EVENTOS
+
+Este reporte detalla los cambios exactos (líneas y bloques de código) realizados en el proyecto.
+
+--------------------------------------------------------------------------------
+1. ARCHIVO: app/src/main/java/com/example/ui/screens/LoginScreen.kt
+--------------------------------------------------------------------------------
+OBJETIVO: Foco automático al iniciar la app.
+
+CAMBIOS:
+- Se añadió FocusRequester al estado (Línea ~47).
+- Se añadió .focusRequester() al modificador del OutlinedTextField de usuario (Línea ~312).
+- Se solicitó el foco en un LaunchedEffect(Unit) (Línea ~93).
+
+CÓDIGO CLAVE:
+val userFocusRequester = remember { FocusRequester() }
+
+LaunchedEffect(Unit) {
+    userFocusRequester.requestFocus()
+    // ... resto del código ...
+}
+
+OutlinedTextField(
+    // ...
+    modifier = Modifier
+        .fillMaxWidth()
+        .padding(bottom = 16.dp)
+        .focusRequester(userFocusRequester) // <-- LÍNEA AGREGADA
+        .onFocusChanged { isUserFocused = it.isFocused }
+)
+
+--------------------------------------------------------------------------------
+2. ARCHIVO: app/src/main/java/com/example/ui/screens/TvPlayerScreen.kt
+--------------------------------------------------------------------------------
+OBJETIVO 1: Corregir navegación y habilitar botón OK.
+OBJETIVO 2: Mostrar logo animado en canales de eventos.
+
+CAMBIOS EN onPreviewKeyEvent (Línea ~317):
+- Se cambió el retorno de DPAD_UP/DOWN a condicional para evitar bloqueos.
+- Se añadió lógica de alternar (toggle) showOverlay con el botón OK.
+- Se añadieron flechas laterales para mostrar el HUD.
+
+CÓDIGO CLAVE (Navegación):
+KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> {
+    val currentIndex = allChannels.indexOfFirst { it.id == channel.id }
+    if (currentIndex != -1 && allChannels.size > 1) { // <-- CAMBIO: size > 1
+        val nextIndex = (currentIndex + 1) % allChannels.size
+        onChannelSelected(allChannels[nextIndex])
+        true
+    } else false // <-- CAMBIO: Retorna false para no bloquear
+}
+KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER -> {
+    if (errorMessage != null) { ... true }
+    else {
+        showOverlay = !showOverlay // <-- CAMBIO: Ahora alterna el menú
+        true
+    }
+}
+
+CAMBIOS EN LOGO DE EVENTO (Línea ~400):
+Se añadió un bloque AsyncImage que detecta si el canal es de tipo "evento" y muestra un GIF específico.
+
+CÓDIGO CLAVE (Logo):
+val isEventChannel = remember(channel) {
+    channel.groupTitle.trim().lowercase().startsWith("evento")
+}
+if (isEventChannel) {
+    AsyncImage(
+        model = "https://raw.githubusercontent.com/Zzprog-arg/m3u/refs/heads/main/download.gif",
+        contentDescription = "Logo de Evento Especial",
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .padding(start = 24.dp, top = 24.dp)
+            .size(width = 120.dp, height = 80.dp)
+    )
+}
+
+--------------------------------------------------------------------------------
+3. ARCHIVO: app/src/main/java/com/example/ui/screens/HomeScreen.kt
+--------------------------------------------------------------------------------
+OBJETIVO: Restauración de foco al volver al menú.
+
+CAMBIOS EN LaunchedEffect (Línea ~65):
+- Se añadieron más dependencias al observador de estado para que el sidebar reclame el foco proactivamente.
+
+CÓDIGO CLAVE:
+LaunchedEffect(isSidebarOpen, activeSection) { // <-- CAMBIO: Añadida activeSection
+    if (isSidebarOpen) {
+        try {
+            sidebarFocusRequester.requestFocus()
+        } catch (e: Exception) { }
+    }
+}
+
+--------------------------------------------------------------------------------
+RESUMEN PARA GEMINI ANDROID AI:
+"Implementa FocusRequester en LoginScreen para foco inicial automático. En TvPlayerScreen, modifica onPreviewKeyEvent para que DPAD_UP/DOWN solo retorne true si hay más de 1 canal, y haz que DPAD_CENTER alterne 'showOverlay'. Agrega un condicional en TvPlayerScreen para mostrar un AsyncImage con el logo de evento si groupTitle empieza con 'evento'. En HomeScreen, actualiza LaunchedEffect para que observe [isSidebarOpen, activeSection] y solicite foco."
